@@ -43,7 +43,8 @@ def main():
         lo, hi = np.nanpercentile(t.mu_focal[t.anchor_ok], [0, 100])
         pad = max(0.3, 0.15 * (hi - lo))
         ax.set_ylim(max(lo - pad, -3), min(hi + pad, 3))
-        ax.legend(loc="best", handletextpad=0.1, borderaxespad=0.2)
+        ax.legend(loc="best", handletextpad=0.1, borderaxespad=0.2, frameon=True, framealpha=0.92,
+                  edgecolor="none", fontsize=6)
     axes[0].set_ylabel(r"group mean $\hat\mu_g$ of value $V$")
     fig.text(0.5, -0.2, "anchor signal", ha="center")
     save(fig, ctx["figures"] / "fig4_group_means")

@@ -2,7 +2,7 @@
 #
 #   make setup      create .venv with pinned packages (needs `uv`, or see README for pip)
 #   make data       download KuaiRand-Pure (47 MB)
-#   make all        full pipeline (~45 min on a 10-core laptop) + paper PDF
+#   make all        full pipeline (~40 min on a 10-core laptop) + paper PDF
 #   make quickstart small version on 15% of users (~5 min); writes results/quick, figures/quick
 #   make test       unit tests (~15 s)
 #

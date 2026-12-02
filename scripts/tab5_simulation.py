@@ -14,12 +14,14 @@ from difeng.tables import write
 
 def main():
     ctx = setup(parse_args(__doc__))
-    s = pd.read_csv(ctx["results"] / "simulation.csv")
-    las = pd.read_csv(ctx["results"] / "simulation_lasso.csv").fillna("")
+    # keep_default_na=False: pandas would otherwise parse the scenario name "null" as NaN
+    s = pd.read_csv(ctx["results"] / "simulation.csv", keep_default_na=False, na_values=[""])
+    las = pd.read_csv(ctx["results"] / "simulation_lasso.csv", keep_default_na=False)
     a = ctx["cfg"]["decision_rules"]["alpha"]
     rows = []
     for (sc, td), g in s.groupby(["scenario", "true_dif"], sort=False):
         what = "DIF signals (like, profile)" if td else ("all 7 signals" if sc == "null" else "DIF-free signals")
+        g = g[g.anchor_ok]
         rows.append(f"{sc} & {what} & {len(g)} & {(g.p_lr < a).mean():.2f} & {(g.p < a).mean():.2f} & "
                     f"{g.flag.mean():.2f} \\\\")
     body = "\n".join([r"\begin{tabular}{@{}llrrrr@{}}", r"\toprule",

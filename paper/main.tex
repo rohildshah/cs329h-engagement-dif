@@ -14,6 +14,7 @@
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{caption}
+\usepackage{float}
 \captionsetup{font=small}
 
 \title{Do Engagement Signals in Short-Form Video Feeds\\Mean the Same Thing for Everyone?}
@@ -87,7 +88,7 @@ So we fit each group once and get all eight single-anchor models from Eq.~\ref{e
 
 \subsection{DIF tests, effect sizes and decision rules}
 \label{sec:rules}
-\textbf{Inference with clustered views.} Views of the same user are not independent, so a likelihood-ratio (LR) test that treats all 1.2M views as independent is anti-conservative as well as overpowered. Our main test is a Wald test whose covariance comes from a cluster bootstrap over users \citep{cameron2008bootstrap}: we resample users with replacement within each group ($B=200$), refit every group, and link each replicate through every anchor. For signal $k$ under anchor $A$, the test statistic is $W=\hat{\boldsymbol\delta}^\top \hat\Sigma_B^{-1}\hat{\boldsymbol\delta}$, where $\hat{\boldsymbol\delta}$ stacks all of $k$'s group differences ($\Delta a$, $\Delta b$, and $\Delta c$ in the dependence model) for every focal group. We compare $W$ to a $\chi^2$ with $\dim\boldsymbol\delta$ degrees of freedom. For comparison we also run the naive LR test, which refits the joint model with $k$'s parameters constrained.
+\textbf{Inference with clustered views.} Views of the same user are not independent, so a likelihood-ratio (LR) test that treats all 1.2M views as independent understates uncertainty whenever a user's views share more than their value (for example, a user-specific tendency to like). Our main test is a Wald test whose covariance comes from a cluster bootstrap over users \citep{cameron2008bootstrap}: we resample users with replacement within each group ($B=200$), refit every group, and link each replicate through every anchor. For signal $k$ under anchor $A$, the test statistic is $W=\hat{\boldsymbol\delta}^\top \hat\Sigma_B^{-1}\hat{\boldsymbol\delta}$, where $\hat{\boldsymbol\delta}$ stacks all of $k$'s group differences ($\Delta a$, $\Delta b$, and $\Delta c$ in the dependence model) for every focal group. We compare $W$ to a $\chi^2$ with $\dim\boldsymbol\delta$ degrees of freedom. For comparison we also run the naive LR test, which refits the joint model with $k$'s parameters constrained.
 
 \textbf{Effect size.} For focal group $g$ versus the reference group $r$ we use the expected absolute log-odds difference of the signal at the same value,
 \begin{equation}
@@ -122,7 +123,7 @@ averaging over the focal group's value distribution and, in the dependence model
 
 The instructor's concern was correct, and the standard 2PL fails on this data in an instructive way (Figure~\ref{fig:ld}; Table~\ref{tab:ld} in the appendix). Long views only happen after clicks, so the model can only explain the click--long view association through $V$. It does this by giving click and long view slopes of 13.4 and 14.0, which turns $V$ into a near-deterministic ``did the user watch?'' switch; every other signal gets a slope below 2.4. The residual correlation of click and long view is $Q_3=-0.89$, and 20 of 28 pairs misfit. Like and follow co-occur 10.9 times more than the model predicts, because both are more likely after watching than $V$ can explain.
 
-The dependence 2PL improves the fit by 514 log-likelihood units for 13 extra parameters (BIC improves by 847). The pattern-level $G^2$ drops from 2335 to 255, only 2 of 28 pairs still misfit, and $\max|Q_3|$ falls to 0.06. Slopes become moderate (click 0.88, long view 1.32, like 2.13, follow 4.17), and watching itself matters a lot: given a click, the log-odds of a long view go up by 8.3. One pair is still badly off: forward and hate co-occur on 26 views where the model expects about 1. Sharing a video and marking it ``not interested'' together looks like a distinct behavior, perhaps sharing in order to complain, that one value dimension cannot explain. A second surprise is that hate has a \emph{positive} slope (0.73), so $V$ behaves more like engagement intensity than like pure value (\S\ref{sec:discussion}). We treat the dependence model as primary.
+The dependence 2PL improves the fit by 514 log-likelihood units for 13 extra parameters (BIC improves by 847). The pattern-level $G^2$ drops from 2335 to 255, only 2 of 28 pairs still misfit, and $\max|Q_3|$ falls to 0.06. Slopes become moderate (click 0.88, long view 1.32, like 2.13, follow 4.17), and watching itself matters a lot: given a click, the log-odds of a long view go up by 8.3. One pair is still badly off: forward and hate co-occur on 26 views where the model expects about 1. This looks like a distinct behavior (perhaps sharing in order to complain) that one value dimension cannot explain. A second surprise is that hate has a \emph{positive} slope (0.73), so $V$ behaves more like engagement intensity than like pure value (\S\ref{sec:discussion}). We treat the dependence model as primary.
 
 \subsection{Anchor sweep: almost no robust DIF}
 \label{sec:dif}
@@ -149,8 +150,8 @@ The effect sizes themselves are not small. Under the dependence model, the media
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{../figures/fig4_group_means.pdf}
-  \caption{Each focal group's estimated mean value $\hat\mu_g$ (reference group = 0) under every usable anchor, dependence 2PL, with 95\% cluster-bootstrap intervals. Dashed: lasso estimate. With an invariant anchor set, all points in a panel would agree.}
+  \includegraphics[width=0.92\linewidth]{../figures/fig4_group_means.pdf}
+  \caption{Each focal group's estimated mean value $\hat\mu_g$ (reference group = 0) under every usable anchor, dependence 2PL, with 95\% cluster-bootstrap intervals (clipped at the axis limits). Missing points: linking undefined. Dashed: lasso estimate. If the anchors were truly invariant, all points in a panel would agree.}
   \label{fig:mu}
 \end{figure}
 
@@ -166,14 +167,14 @@ The anchor choice matters even more for the group means $\mu_g$, which is what a
   \input{tables/tab4_lasso.tex}
 \end{table}
 
-The lasso agrees with the sweep that DIF is limited, but its chosen anchors raise a red flag (Table~\ref{tab:lasso}; paths in Figure~\ref{fig:lasso}). In 7 of 8 model--grouping combinations it selects at least two of follow, comment and forward as anchors, the three signals that fire fewer than 0.04\% of the time. The L1 penalty zeroes out deviations whose likelihood gain is small, and a signal with 300 positives cannot gain much likelihood whatever its true DIF. So ``selected as anchor'' here mostly means ``too rare to tell'', not ``shown to be invariant''. This is a general caution for regularized anchor selection with very unbalanced items, a setting that \citet{belzak2020improving} did not study. The signals the lasso does flag are mostly profile and hate (in 7 of 8 and 6 of 8 cases), plus click and long view under the dependence model. Hate cannot be used in the sweep (its slope changes sign between groups), but profile visits are the closest thing to a consistent DIF signal: the lasso flags profile in 7 of 8 fits, and profile appears in a large-DIF sweep cell in 2 of 4 groupings under the dependence model. The creator grouping is the one case where the lasso finds no DIF at all, and it estimates that non-creators get about 0.5 SD less value from a random video.
+The lasso agrees with the sweep that DIF is limited, but its chosen anchors raise a red flag (Table~\ref{tab:lasso}; paths in Figure~\ref{fig:lasso}). In 7 of 8 model--grouping combinations it selects at least two of follow, comment and forward as anchors, the three signals that fire fewer than 0.04\% of the time. The L1 penalty zeroes out deviations whose likelihood gain is small, and a signal with 300 positives cannot gain much likelihood whatever its true DIF. So ``selected as anchor'' here mostly means ``too rare to tell'', not ``shown to be invariant''. This is a caution for regularized anchor selection with very unbalanced items, a setting \citet{belzak2020improving} did not study. The signals the lasso does flag are mostly profile and hate (in 7 of 8 and 6 of 8 cases), plus click and long view under the dependence model. Hate cannot be used in the sweep (its slope changes sign between groups), but profile visits are the closest thing to a consistent DIF signal: the lasso flags profile in 7 of 8 fits, and profile appears in a large-DIF sweep cell in 2 of 4 groupings under the dependence model. The creator grouping is the one case where the lasso finds no DIF at all, and it estimates that non-creators get about 0.5 SD less value from a random video.
 
 \subsection{What DIF changes in practice}
 \label{sec:value}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{../figures/fig6_signal_value.pdf}
+  \includegraphics[width=0.9\linewidth]{../figures/fig6_signal_value.pdf}
   \caption{How much each signal raises a view's posterior mean value, by group. Hollow: no-DIF model (shared signal parameters, as shared feed weights assume). Filled: lasso DIF model. Dependence 2PL.}
   \label{fig:value}
 \end{figure}
@@ -184,21 +185,21 @@ Figure~\ref{fig:value} translates the models into the quantity a feed cares abou
 \label{sec:sim}
 
 \begin{table}[t]
-  \caption{Simulation (two groups, 3,000 users $\times$ 30 views each, 30\% of $\mathrm{Var}(V)$ shared within user, comment as the true anchor). SIMN}
+  \caption{Simulation (two groups, 3,000 users $\times$ 30 views each, 30\% of $\mathrm{Var}(V)$ shared within user, comment as the true anchor; 12 replicates per scenario, $B=100$). True DIF: $\Delta b=0.8$ on like, $\Delta a=0.8$ on profile (ES $\approx 0.8$). One replicate whose anchor slope flipped sign is dropped.}
   \label{tab:sim}
   \centering\small
   \input{tables/tab5_simulation.tex}
 \end{table}
 
-SIMTEXT
+We checked the full pipeline on data simulated from the dependence 2PL with known DIF (Table~\ref{tab:sim}). Both tests hold roughly their nominal size: the cluster Wald test rejects 6\% of true nulls (9\% of DIF-free signals in the DIF scenario, slightly liberal), and both detect every true DIF effect. The pre-specified rule never flags a DIF-free signal and flags 73\% of true effects, which sit just above the 0.64 cut-off. Linking through the true anchor recovers the focal distribution on average ($\hat\mu=0.29$--$0.34$, $\hat\sigma=1.12$--$1.20$; truth 0.3, 1.2). Three lessons carry over to the real data. First, click and long view get large point effect sizes \emph{without} any DIF (medians 0.70 and 0.55), so their effect sizes on real data mean little without the test. Second, the lasso is clean under the null (no flags in 12 of 12 replicates) and always finds both DIF signals, but in 7 of 12 DIF replicates it also falsely flags 1--3 others. Third, the naive LR test is \emph{not} anti-conservative here, because simulated users share only their value $V$. The large gap between naive and clustered tests on the real data (111 vs.\ 38 Holm rejections) therefore suggests heterogeneity that the simulation leaves out, such as user-specific signal thresholds (\S\ref{sec:discussion}).
 
 % ===============================================================
 \section{Discussion and limitations}
 \label{sec:discussion}
 
-\textbf{What we learned.} The headline answer to RQ1 is that with a defensible model and honest inference, we \emph{cannot} show that engagement signals mean different things for these user groups, but we also cannot show that they mean the same thing. Point estimates of DIF are often large. Once views are treated as clustered within users and the watch dependence is modeled, they are too uncertain to survive a pre-specified correction. The answer to RQ2 is that anchors matter a great deal. Group-mean comparisons can change sign depending on the anchor, and the data-driven method does not resolve this, because it tends to pick the signals it knows least about. Had we stopped at the plan's original design (standard 2PL, view-level LR tests, one anchor), we would have reported dozens of ``significant'' DIF effects. Most of them come from the misspecified model and from ignoring clustering. The instructor's three requests changed the conclusions, not just the presentation.
+\textbf{What we learned.} The headline answer to RQ1 is that with a defensible model and honest inference, we \emph{cannot} show that engagement signals mean different things for these user groups, but we also cannot show that they mean the same thing. Point estimates of DIF are often large. Once views are treated as clustered within users and the watch dependence is modeled, they are too uncertain to survive a pre-specified correction. The answer to RQ2 is that anchors matter a great deal. Group-mean comparisons can change sign depending on the anchor, and the data-driven method does not resolve this, because it tends to pick the signals it knows least about. With the plan's original design (standard 2PL, view-level LR tests, one anchor) we would have reported dozens of ``significant'' DIF effects, most of them produced by the misspecified model and by ignoring user clustering. The instructor's requests changed the conclusions, not just the presentation.
 
-\textbf{What worked.} Three choices worked well. Collapsing views into response patterns made every fit take seconds, so a full bootstrap and an exhaustive anchor sweep became feasible. Linking the groups analytically (Eq.~\ref{eq:link}) made the sweep free and made the pairwise meaning of each test explicit. And the simulation was worth its cost: it is how we found that click's slope is weakly identified in the dependence model, which explains the wide intervals.
+\textbf{What worked.} Collapsing views into response patterns and linking groups analytically (Eq.~\ref{eq:link}) made a full bootstrap of an exhaustive anchor sweep cheap, and made the pairwise meaning of each test explicit. The simulation was worth its cost: it is how we found that the watch slopes are weakly identified.
 
 \textbf{What did not work, and limitations.}
 (i) \emph{Weak identification.} In the dependence model, the effect of $V$ on click and click's direct effect on later signals are separated only by the curvature of the logistic link, so the watch slopes are weakly identified. A model with a second latent ``attention'' factor, or richer data such as watch-time ratios, could separate them.
@@ -211,16 +212,17 @@ SIMTEXT
 \section{Conclusion and future work}
 \label{sec:conclusion}
 
-We asked whether engagement signals in a short-video feed measure value the same way for different user groups, using DIF methods from psychometrics on 1.2M randomly exposed views. Our contributions are a measurement model that respects the nesting of signals (it fixes nearly all the local dependence that breaks the standard 2PL), an exhaustive anchor sweep with clustered inference and pre-specified decision rules, and a check of lasso anchor selection on very unbalanced signals. The main lesson for the field is methodological. Group comparisons of engagement-based value need (1) a model of how signals depend on each other, (2) inference that respects users as the unit of sampling, and (3) explicit reporting of the anchor assumption, because without these three, apparent group differences are easy to produce and hard to trust. Specific next steps: a multilevel model with user-level signal thresholds (which would turn DIF into a per-user calibration problem, closer to personalization in Lecture~9); pairing signals with survey responses so that $V$ can be validated as value; replicating the analysis on random-exposure logs from other platforms; and testing whether recalibrating signal weights by group measurably changes what a recommender shows to new or low-activity users.
+We asked whether engagement signals in a short-video feed measure value the same way for different user groups, using DIF methods from psychometrics on 1.2M randomly exposed views. We contribute a measurement model that respects the nesting of signals, an exhaustive anchor sweep with clustered inference and pre-specified rules, and a check of lasso anchor selection on very unbalanced signals. The main lesson is methodological: group comparisons of engagement-based value need (1) a model of how signals depend on each other, (2) inference that respects users as the unit of sampling, and (3) explicit reporting of the anchor assumption; without them, apparent group differences are easy to produce and hard to trust. Next steps: a multilevel model with user-level signal thresholds, which turns DIF into a per-user calibration problem close to the personalization of Lecture~9; survey responses paired with signals, so that $V$ can be validated as value; and replication on other platforms' random-exposure logs.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
 
+\clearpage
 \appendix
 \section{Data and descriptive statistics}
 \label{app:data}
 
-\begin{table}[h]
+\begin{table}[H]
   \caption{Users, views, and signal rates per 1,000 views, by group (random-exposure views, main feed).}
   \label{tab:data}
   \centering\scriptsize
@@ -228,7 +230,7 @@ We asked whether engagement signals in a short-video feed measure value the same
   \input{tables/tab1_data.tex}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig1_signal_rates.pdf}
   \caption{Signal base rates by group (log scale). Raw rates differ across groups, for example newer accounts like more often and users who follow few accounts like less often, but raw rates mix differences in value with differences in signal meaning; separating these is what the DIF model is for.}
@@ -237,21 +239,21 @@ We asked whether engagement signals in a short-video feed measure value the same
 
 \section{Additional results}
 
-\begin{table}[h]
+\begin{table}[H]
   \caption{Local dependence on all views. ``LD pairs'' counts signal pairs whose $2\times2$ table misfits ($G^2$, Bonferroni over 28 pairs). The LR test of the 13 dependence terms gives 1029 on 13 df ($p<10^{-200}$).}
   \label{tab:ld}
   \centering\small
   \input{tables/tab2_local_dependence.tex}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig3_anchor_sweep_independent.pdf}
   \caption{Anchor sweep under the standard (locally independent) 2PL. The same layout as Figure~\ref{fig:sweep}; M = moderate, n = significant but negligible effect size. The only DIF that repeats across anchors (a full row and column) is follow and like in the accounts-followed grouping.}
   \label{fig:sweep-ind}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_lasso_path.pdf}
   \caption{Lasso regularization paths (dependence 2PL): each signal's total group deviation $\sum|\Delta|$ as $\lambda$ decreases. Dashed: BIC-selected $\lambda$. Rare signals (follow, comment, forward) stay at zero longest.}
@@ -260,7 +262,7 @@ We asked whether engagement signals in a short-video feed measure value the same
 
 \section{Reproducibility details}
 \label{app:repro}
-All code is in the accompanying repository. \texttt{make quickstart} runs the whole pipeline on 15\% of users in about 5 minutes; \texttt{make all} reproduces every number, figure and table in about 45 minutes on a 10-core laptop (no GPU). Package versions are pinned in \texttt{requirements.txt} (Python 3.12, PyTorch 2.15, NumPy 2.5, SciPy 1.18, pandas 3.1). One global seed (329) drives everything. Each bootstrap and simulation replicate gets a child seed derived from the seed and the analysis name, so results do not depend on the number of worker processes. Each figure and table has its own script (\texttt{scripts/fig*.py}, \texttt{scripts/tab*.py}). The decision rules in \texttt{config.yaml} were committed before any DIF test was run. Settings: 41 Gauss--Hermite nodes for fitting and 61 for posterior summaries; L-BFGS with strong-Wolfe line search; $B=200$ cluster-bootstrap replicates (resampling users within groups); bootstrap replicates in which the anchor slope changes sign are dropped when linking (at least 37 of 200 remained for every test); lasso path of 20 $\lambda$ values from $\lambda_{\max}$ to $0.01\lambda_{\max}$.
+All code is in the accompanying repository. \texttt{make quickstart} runs the whole pipeline on 15\% of users in about 5 minutes; \texttt{make all} reproduces every number, figure and table in about 40 minutes on a 10-core laptop (no GPU). Package versions are pinned in \texttt{requirements.txt} (Python 3.12, PyTorch 2.15, NumPy 2.5, SciPy 1.18, pandas 3.1). One global seed (329) drives everything. Each bootstrap and simulation replicate gets a child seed derived from the seed and the analysis name, so results do not depend on the number of worker processes. Each figure and table has its own script (\texttt{scripts/fig*.py}, \texttt{scripts/tab*.py}). The decision rules in \texttt{config.yaml} were committed before any DIF test was run. Settings: 41 Gauss--Hermite nodes for fitting and 61 for posterior summaries; L-BFGS with strong-Wolfe line search; $B=200$ cluster-bootstrap replicates (resampling users within groups); bootstrap replicates in which the anchor slope changes sign are dropped when linking (at least 37 of 200 remained for every test); lasso path of 20 $\lambda$ values from $\lambda_{\max}$ to $0.01\lambda_{\max}$.
 
 \input{statements.tex}
 

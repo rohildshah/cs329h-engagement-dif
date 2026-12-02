@@ -52,8 +52,11 @@ def one_rep(arg):
                              pd_.group_labels, cfg["decision_rules"])
     tab = tab[tab.anchor == ANCHOR].copy()
     lr = lr_tests(pd_, per_group, S, watch, [ANCHOR], n_quad)
-    tab = tab.merge(lr[["signal", "p_lr"]], on="signal")
-    tab["p_holm"] = holm(tab["p"].to_numpy())
+    if lr.empty:  # anchor slope changed sign in this replicate: linking (and the LR test) undefined
+        tab["p_lr"] = np.nan
+    else:
+        tab = tab.merge(lr[["signal", "p_lr"]], on="signal", how="left")
+    tab["p_holm"] = holm(tab["p"].fillna(1.0).to_numpy())
     rules = cfg["decision_rules"]
     tab["flag"] = (tab.p_holm < rules["alpha"]) & (tab.es >= rules["es_large"])
     tab["true_delta_a"] = [truth.a[1, S.index(s)] - truth.a[0, S.index(s)] for s in tab.signal]

@@ -1,0 +1,9 @@
+variant,grouping,selected_lambda,anchors,flagged,mu,sigma
+independent,activity,2.971818047958921e-05,long_view;comment;forward,click;like;follow;hate;profile,0.116;0.158,0.953;0.926
+independent,account_age,1.8779810841195572e-05,click;long_view,like;follow;comment;forward;hate;profile,0.108;0.114,0.960;0.955
+independent,creator,4.245967682650643e-05,click;long_view;follow;comment;forward;hate,like;profile,0.005,0.976
+independent,follows,2.7271132328788684e-05,click;long_view;comment;forward,like;follow;hate;profile,-0.009;-0.007,0.993;0.990
+dependence,activity,2.9710854436182033e-05,follow;forward,click;long_view;like;comment;hate;profile,0.295;0.295,0.968;0.938
+dependence,account_age,4.2241378229564406e-05,like;follow;comment;forward,click;long_view;hate;profile,0.418;0.287,0.905;1.006
+dependence,creator,4.83421503630119e-05,click;long_view;like;follow;comment;forward;hate;profile,,-0.480,1.154
+dependence,follows,3.3592607425272244e-05,like;follow;comment;forward,click;long_view;hate;profile,0.100;-0.062,0.830;0.815

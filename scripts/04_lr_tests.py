@@ -1,7 +1,7 @@
 """Naive view-level likelihood-ratio DIF tests (comparison to the bootstrap Wald tests).
 
 Treats all ~1.2M views as independent, as the pre-analysis plan originally
-proposed. Used to show how over-powered / anti-conservative that test is.
+proposed. Used to show how over-powered that test is relative to the cluster bootstrap.
 
 Output: results/lr_tests.csv
 """

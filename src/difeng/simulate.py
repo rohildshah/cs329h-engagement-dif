@@ -3,9 +3,9 @@
 Used to validate the estimation code, the cluster-bootstrap Wald test and the
 lasso anchor selection on data where the true DIF is known. Views are nested
 in users: each view's value is V = u_user + e_view, so the per-view marginal
-is the model's N(mu_g, sigma_g^2) but views of the same user are correlated,
-which is exactly the situation in which a view-level i.i.d. likelihood-ratio
-test is anti-conservative.
+is the model's N(mu_g, sigma_g^2) but views of the same user are correlated.
+(Clustering that acts only through V turns out to inflate the variance of the
+item-parameter estimates very little; see the paper's simulation section.)
 """
 from __future__ import annotations
 
