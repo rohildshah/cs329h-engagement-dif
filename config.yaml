@@ -1,0 +1,87 @@
+# Analysis configuration for the KuaiRand engagement-DIF study.
+#
+# The "decision_rules" block was written and committed BEFORE any DIF test was
+# run on the real data (see git history). It addresses the instructor feedback
+# that with ~1.2M views nearly every likelihood-ratio test will reject: a
+# signal is only called "meaningful DIF" if it is BOTH statistically
+# significant after multiple-testing correction AND large in effect size.
+
+seed: 329
+
+data:
+  raw_dir: data/raw/KuaiRand-Pure/data
+  random_log: log_random_4_22_to_5_08_pure.csv
+  user_features: user_features_pure.csv
+  processed: data/processed/views.parquet
+  # Keep only the main feed (tab 1, 99.3% of random-exposure views). Other tabs
+  # have no click affordance (is_click is structurally 0), so mixing them in
+  # would change what "click" means.
+  tabs: [1]
+
+# Engagement signals ("items"), in model order.
+signals: [click, long_view, like, follow, comment, forward, hate, profile]
+
+# Watch indicators: the conditional-dependence model lets every other signal
+# depend directly on these (like/comment/... presuppose watching).
+watch_signals: [click, long_view]
+
+# Signals with < ~400 positive views in the full log; reported separately and
+# given wide uncertainty.
+rare_signals: [follow, comment, forward]
+
+# User groupings. Reference group (first listed) has mu=0, sigma=1.
+groupings:
+  activity:
+    column: user_active_degree
+    bins:
+      full: [full_active]
+      high: [high_active]
+      lower: [middle_active, low_active, single_low_active, 2_14_day_new, 30day_retention, day_new]
+  account_age:
+    column: register_days_range
+    bins:
+      "730+": ["730+"]
+      "366-730": ["366-730"]
+      "<=365": ["181-365", "91-180", "61-90", "31-60", "15-30", "8-14"]
+  creator:
+    column: is_video_author
+    bins:
+      creator: [1]
+      non_creator: [0]
+  follows:
+    column: follow_user_num_range
+    bins:
+      ">250": ["(250,500]", "500+"]
+      "51-250": ["(50,100]", "(100,150]", "(150,250]"]
+      "<=50": ["0", "(0,10]", "(10,50]"]
+
+model:
+  quadrature_nodes: 41
+  max_iter: 500
+  tol: 1.0e-9
+
+bootstrap:
+  # Cluster bootstrap over users (each user contributes many views).
+  n_boot: 200
+  n_boot_quick: 20
+
+decision_rules:
+  alpha: 0.05
+  # One omnibus test per (signal, grouping, anchor): H0 = the signal's
+  # parameters are equal in all groups. Holm correction over ALL such tests
+  # within a model variant (signals x groupings x anchors).
+  correction: holm
+  # Effect size: for focal group g vs reference r, the expected absolute
+  # log-odds difference of the signal at the same latent value,
+  #   ES = E_{V ~ focal}[ |logit P_g(Y=1|V,w) - logit P_r(Y=1|V,w)| ],
+  # averaged over the focal group's distribution of V (and watch state w in the
+  # dependence model). Thresholds are the ETS Mantel-Haenszel A/B/C cut-points
+  # (|MH D-DIF| = 1.0 and 1.5 on the delta scale) converted to log-odds by
+  # dividing by 2.35.
+  es_moderate: 0.43
+  es_large: 0.64
+  # A (signal, grouping, anchor) cell is "meaningful DIF" iff its Holm-adjusted
+  # p < alpha AND max over focal groups of ES >= es_large. Significant cells
+  # with es_moderate <= max ES < es_large are reported as "moderate"; all other
+  # significant cells as "negligible" (statistically detectable, not material).
+  meaningful_requires: es_large
