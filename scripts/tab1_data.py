@@ -24,7 +24,8 @@ def main():
         else:
             name = esc(r.group).replace("non\\_creator", "non-creator")
         rates = " & ".join(f"{1000 * r[s]:.2f}" if r[s] < 0.01 else f"{1000 * r[s]:.0f}" for s in S)
-        lines.append(f"{title if name in ('', d[d.grouping == r.grouping].group.iloc[0]) else ''} & {name} & "
+        first = r.grouping == "all" or r.group == d[d.grouping == r.grouping].group.iloc[0]
+        lines.append(f"{title if first else ''} & {name} & "
                      f"{int(r.users):,} & {int(r.views):,} & {rates} \\\\")
         if r.grouping == "all":
             lines.append(r"\midrule")

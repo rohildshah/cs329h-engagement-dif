@@ -31,7 +31,7 @@ def main():
             f"{(holm(l.p_lr.to_numpy()) < alpha).sum()}/{len(l)}",
             f"{(t.p < alpha).sum()}/{n_ok}",
             f"{(t.p_holm < alpha).sum()}/{n_ok}",
-            f"{(t.es_max >= ctx['cfg']['decision_rules']['es_large']).sum()}/{n_ok}",
+            f"{((t.es_max >= ctx['cfg']['decision_rules']['es_large']) & t.anchor_ok).sum()}/{n_ok}",
             f"{cnt.get('large', 0)} / {cnt.get('moderate', 0)} / {cnt.get('negligible', 0)}",
         ]
     labels = ["Tests with a usable anchor (linking defined)",
