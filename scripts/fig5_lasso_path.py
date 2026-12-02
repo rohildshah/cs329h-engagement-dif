@@ -2,7 +2,8 @@
 
 Each line is one signal's total group deviation (L1 norm of Delta a, Delta b,
 Delta c over focal groups) as the penalty lambda decreases; the dashed line is
-the BIC-selected lambda. Signals still at zero there are the selected anchors.
+the BIC-selected lambda. Signals still at zero there are the selected anchors
+(listed in Table 4).
 
 Input: results/lasso/dependence_*.npz (05_lasso.py)
 Output: figures/fig5_lasso_path.{pdf,png}
@@ -33,9 +34,6 @@ def main():
         ax.invert_xaxis()
         ax.set_title(GROUPING_TITLES[grouping])
         ax.set_xlabel(r"penalty $\lambda$")
-        anchors = [SIGNAL_LABELS[s] for s, v in zip(S, dev[best]) if v == 0]
-        ax.text(0.03, 0.97, "anchors: " + (", ".join(anchors) if anchors else "none"), transform=ax.transAxes,
-                va="top", fontsize=5.5, color=MUTED, wrap=True)
     axes[0].set_ylabel("total group deviation")
     axes[-1].legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), handlelength=1.2)
     save(fig, ctx["figures"] / "fig5_lasso_path")

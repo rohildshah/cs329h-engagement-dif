@@ -38,6 +38,7 @@ def main():
         ax.set_xticks(x, [SIGNAL_LABELS[s] for s in SHOW], rotation=60, ha="right")
         ax.set_title(GROUPING_TITLES[grouping])
         ax.legend(loc="upper right", handletextpad=0.1, borderaxespad=0.1, fontsize=6)
+        ax.set_ylim(-0.2, 4.6)
         ax.grid(axis="y")
     axes[0].set_ylabel(r"$\Delta\,\mathbb{E}[V\mid\mathbf{Y}]$ when signal fires")
     save(fig, ctx["figures"] / "fig6_signal_value")

@@ -58,15 +58,11 @@ def main():
         e0, _ = posterior(models["no_dif"], pd_.Y, pd_.group)
         e1, _ = posterior(models["lasso"], pd_.Y, pd_.group)
         w = pd_.counts
-        top0 = e0 >= np.quantile(np.repeat(e0, w.astype(int)), 0.9)
-        top1 = e1 >= np.quantile(np.repeat(e1, w.astype(int)), 0.9)
         for g, lab in enumerate(labels):
             m = pd_.group == g
             erows.append({"grouping": grouping, "group": lab,
                           "mean_eap_no_dif": np.average(e0[m], weights=w[m]),
-                          "mean_eap_lasso": np.average(e1[m], weights=w[m]),
-                          "share_top10_no_dif": w[m & top0].sum() / w[m].sum(),
-                          "share_top10_lasso": w[m & top1].sum() / w[m].sum()})
+                          "mean_eap_lasso": np.average(e1[m], weights=w[m])})
         c = np.cov(e0, e1, aweights=w)
         erows.append({"grouping": grouping, "group": "ALL", "corr_eap": c[0, 1] / np.sqrt(c[0, 0] * c[1, 1])})
     pd.DataFrame(vrows).to_csv(ctx["results"] / "value_shift.csv", index=False)

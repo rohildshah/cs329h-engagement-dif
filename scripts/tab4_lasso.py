@@ -1,10 +1,6 @@
-"""Table 4: lasso-selected anchors vs. the anchor sweep.
+"""Table 4: lasso (BIC) selected anchors and flagged signals, per model and grouping.
 
-For each model and grouping: the BIC-selected anchors and flagged signals, and
-whether each flagged signal is also flagged (large DIF) in the sweep under
-any usable anchor.
-
-Inputs: results/lasso_summary.csv (05), results/dif_{variant}.csv (03)
+Input: results/lasso_summary.csv (05_lasso.py)
 Output: paper/tables/tab4_lasso.tex
 """
 import pandas as pd
@@ -13,29 +9,34 @@ from difeng.pipeline import parse_args, setup
 from difeng.plotting import GROUPING_TITLES
 from difeng.tables import write
 
+ABBR = {"click": "Ck", "long_view": "LV", "like": "Lk", "follow": "Fo", "comment": "Cm", "forward": "Fw",
+        "hate": "Ht", "profile": "Pr"}
+RARE = {"follow", "comment", "forward"}
 
-def fmt(lst):
-    return ", ".join(s.replace("_", " ") for s in lst) if lst else "--"
+
+def fmt(cell: str) -> str:
+    items = [s for s in str(cell).split(";") if s]
+    if not items:
+        return "--"
+    return " ".join(r"\textbf{" + ABBR[s] + "}" if s in RARE else ABBR[s] for s in items)
 
 
 def main():
     ctx = setup(parse_args(__doc__))
     las = pd.read_csv(ctx["results"] / "lasso_summary.csv").fillna("")
     rows = []
-    for v, label in [("independent", "Standard"), ("dependence", "Dependence")]:
-        t = pd.read_csv(ctx["results"] / f"dif_{v}.csv").drop_duplicates(["grouping", "anchor", "signal"])
-        for grouping in ctx["cfg"]["groupings"]:
+    for grouping in ctx["cfg"]["groupings"]:
+        cells = []
+        for v in ["independent", "dependence"]:
             r = las[(las.variant == v) & (las.grouping == grouping)].iloc[0]
-            anchors = [s for s in str(r.anchors).split(";") if s]
-            flagged = [s for s in str(r.flagged).split(";") if s]
-            sweep = t[(t.grouping == grouping) & (t.dif_class == "large")]
-            in_sweep = sorted(set(sweep.signal) | set(sweep.anchor))
-            rows.append(f"{label if grouping == 'activity' else ''} & {GROUPING_TITLES[grouping]} & "
-                        f"{fmt(anchors)} & {fmt(flagged)} & {fmt(in_sweep)} \\\\")
-        rows.append(r"\midrule")
-    body = "\n".join([r"\begin{tabular}{@{}llp{3.3cm}p{3.3cm}p{3.3cm}@{}}", r"\toprule",
-                      r"Model & Grouping & Lasso anchors & Lasso flagged & Signals in a large-DIF pair (sweep) \\",
-                      r"\midrule", *rows[:-1], r"\bottomrule", r"\end{tabular}"])
+            cells += [fmt(r.anchors), fmt(r.flagged)]
+        rows.append(f"{GROUPING_TITLES[grouping]} & " + " & ".join(cells) + r" \\")
+    body = "\n".join([
+        r"\begin{tabular}{@{}lllll@{}}", r"\toprule",
+        r" & \multicolumn{2}{c}{Standard 2PL} & \multicolumn{2}{c}{Dependence 2PL} \\",
+        r"\cmidrule(lr){2-3}\cmidrule(l){4-5}",
+        r"Grouping & anchors & flagged & anchors & flagged \\", r"\midrule",
+        *rows, r"\bottomrule", r"\end{tabular}"])
     write(ctx, "tab4_lasso", body)
 
 
