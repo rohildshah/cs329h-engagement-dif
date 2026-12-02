@@ -1,0 +1,12 @@
+pyproject.toml
+src/difeng/__init__.py
+src/difeng/data.py
+src/difeng/dif.py
+src/difeng/lasso.py
+src/difeng/model.py
+src/difeng/pipeline.py
+src/difeng/simulate.py
+src/difeng.egg-info/PKG-INFO
+src/difeng.egg-info/SOURCES.txt
+src/difeng.egg-info/dependency_links.txt
+src/difeng.egg-info/top_level.txt

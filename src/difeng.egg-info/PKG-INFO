@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: difeng
+Version: 1.0.0
+Summary: Differential item functioning of engagement signals in short-video feeds (CS 329H final project)
+Requires-Python: >=3.10

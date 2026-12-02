@@ -13,3 +13,4 @@ paper/*.fdb_latexmk
 paper/*.fls
 results/quick/
 figures/quick/
+logs/
