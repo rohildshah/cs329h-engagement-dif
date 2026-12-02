@@ -12,7 +12,7 @@
 PY ?= .venv/bin/python
 Q ?=            # set Q=--quick for the small-scale version of any target
 
-.PHONY: setup data all results figures tables paper quickstart test clean
+.PHONY: setup data all results figures tables paper quickstart test clean submission
 
 setup:
 	uv venv --python 3.12 .venv
@@ -61,3 +61,9 @@ test:
 clean:
 	rm -rf results/quick figures/quick
 	cd paper && latexmk -C
+
+# Build Gradescope files from the latest commit: submission/code.zip + manuscript PDF
+submission: paper
+	mkdir -p submission
+	git archive --format=zip --prefix=cs329h-engagement-dif/ -o submission/code.zip HEAD
+	cp paper/main.pdf submission/Shah_CS329H_final_manuscript.pdf
