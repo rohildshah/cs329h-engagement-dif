@@ -58,7 +58,7 @@ installable package, `src/difeng/`, which the scripts import.
 ```bash
 make data         # download KuaiRand-Pure (47 MB) from Zenodo
 make test         # unit tests, ~15 s
-make quickstart   # whole pipeline on 15% of users, 20 bootstrap draws: ~5 min
+make quickstart   # whole pipeline on 15% of users, 20 bootstrap draws: ~7 min
 make results      # full pipeline: ~40 min on a 10-core laptop
 make figures tables
 make paper        # needs a LaTeX installation (latexmk)
