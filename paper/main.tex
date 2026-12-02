@@ -1,0 +1,131 @@
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2025}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{caption}
+\captionsetup{font=small}
+
+\title{Do Engagement Signals in Short-Form Video Feeds\\Mean the Same Thing for Everyone?}
+
+\author{%
+  Rohil Shah \\
+  Department of Computer Science \\
+  Stanford University \\
+  \texttt{rohils@stanford.edu} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+%%ABSTRACT%%
+\end{abstract}
+
+% ===============================================================
+\section{Introduction}
+\label{sec:intro}
+
+A short-form video feed never observes whether a user actually valued a video. It only sees behavior: whether the user clicked, watched for a long time, liked, followed, commented, shared, or pressed ``not interested.'' Feeds predict each of these behaviors for each candidate video and combine the predictions into one score, usually a weighted sum with the same weights for every user. That design quietly assumes each signal means the same thing for everyone. Suppose new users like videos less readily than long-time users, even when they value them equally. Then a like from a new user is stronger evidence of value than a like from a long-time user, but the feed counts them the same. Personalizing the prediction models does not fix this: giving the like model a ``new user'' feature lets it predict \emph{how often} new users like, not \emph{how much value} a like represents for them.
+
+Psychometrics has a name for this problem. A test question shows \emph{differential item functioning} (DIF) if test-takers from different groups with the same ability answer it correctly at different rates. We treat each view (one user watching one video) as a short ``test'': the hidden value $V$ of the view is the trait, and the engagement signals are the answers. A signal shows DIF if, among views with the same value, it fires at different rates for different user groups. If signals show DIF, shared weights mis-rank what some groups enjoy, and platform-wide metrics like ``total likes'' add up quantities that are not in the same units.
+
+Testing for DIF has a well-known catch: groups can only be put on a common scale by assuming that at least one signal, the \emph{anchor}, has no DIF \citep{thissen1993detection,bechger2015statistical}. Different anchors can give different answers. So our research questions are: \textbf{(RQ1)} Do engagement signals on a large short-video platform measure value the same way for users who differ in activity level, account age, creator status, and number of accounts followed? \textbf{(RQ2)} How much do the answers depend on the anchor, and does a data-driven anchor selection method \citep{belzak2020improving} settle on a stable answer?
+
+We answer these on the random-exposure views of KuaiRand \citep{gao2022kuairand}, where videos were inserted into feeds at random, so every user group responds to videos from the same distribution. Following feedback on our pre-analysis plan, we made three changes before running any DIF test. We pre-specified an effect-size threshold and a multiple-testing correction, because with 1.2M views nearly any test rejects. We tested and modeled the dependence between signals, since likes and comments presuppose watching. And we made every result reproducible with fixed seeds and one script per figure. Our contributions are:
+\begin{itemize}
+  \item A measurement model for engagement signals that handles their nesting (long views require a click; other signals mostly follow watching). We show that the standard locally independent model fails badly on this data, and that the dependence model fixes nearly all of the misfit (\S\ref{sec:ld}).
+  \item An anchor sweep over all signals and four user groupings, with inference that accounts for views being clustered within users. The naive view-level test rejects %%NAIVE_SHARE%% of tests. After clustering, Holm correction, and our effect-size rule, very little DIF remains, and what does remain is not stable across anchors (\S\ref{sec:dif}).
+  \item A comparison with lasso anchor selection, showing that it picks the rarest signals as anchors, largely because there is little data on them rather than because they are invariant (\S\ref{sec:lasso}). We also run a simulation that checks the whole pipeline against known DIF (\S\ref{sec:sim}).
+\end{itemize}
+
+% ===============================================================
+\section{Background and related work}
+\label{sec:related}
+
+\textbf{Engagement as a noisy measure of value.} \citet{milli2021optimizing} argue that engagement signals are evidence of, not the same as, what users value. They treat value as a latent variable in a measurement model whose indicators are signals on Twitter, and they fix its scale with an anchor whose meaning is assumed known (``see less often'' means the user did not value the tweet). Their model uses one set of signal parameters for all users. \citet{kleinberg2022challenge} make a related point: engagement can reflect impulse rather than considered preference, so what a signal means is not fixed. We keep the latent-value view of \citet{milli2021optimizing} but drop the assumption of one shared measurement model, and test it directly.
+
+\textbf{Group comparisons in recommendation.} \citet{li2021user} show that a small group of highly active users get better recommendations than the less active majority. They measure quality with logged interactions, which assumes an interaction reflects the same satisfaction for active and inactive users. Our work asks whether that assumption holds; we do not measure or close quality gaps.
+
+\textbf{DIF and anchors.} In item response theory (IRT), the two-parameter logistic (2PL) model \citep{birnbaum1968some} gives each item a slope and an intercept, and DIF is tested by comparing models with group-specific versus shared item parameters \citep{thissen1993detection}. Because the latent scale of each group is only defined up to location and scale, some items must be assumed invariant. \citet{bechger2015statistical} show that DIF is really only identified for \emph{pairs} of items: one can test whether two items function differently relative to each other, but not which one is ``the'' DIF item without further assumptions. \citet{belzak2020improving} avoid picking anchors by hand: they penalize all group differences with a lasso \citep{tibshirani1996regression} and let the penalty select which items are invariant. We apply both ideas to a new kind of data. Since items here are engagement behaviors on one view, they are not locally independent, so we also use the conditional-dependence IRT model of \citet{hoskens1997parametric} and the local-dependence diagnostics of \citet{yen1984effects} and \citet{chen1997local}.
+
+\textbf{Connection to course material.} The 2PL is the accept/reject (Rasch-type) choice model from Lecture~2 with an item-specific slope on the latent value. Fixing the reference group's scale and the anchor is the reference-alternative constraint from Lecture~5: without it the likelihood is flat in some directions and the parameters are not identified. The lasso is a penalized likelihood, the L1 version of the Gaussian-prior/L2 penalty from Lecture~6. And the whole question is about Lecture~9's warning that a pooled model hides groups that behave differently, here applied to the training signals themselves rather than the preferences.
+
+% ===============================================================
+\section{Data and methods}
+\label{sec:methods}
+
+\subsection{Data}
+KuaiRand-Pure \citep{gao2022kuairand} logs views from the Kuaishou app. During 22 April to 8 May 2022, Kuaishou inserted randomly chosen videos into users' normal feeds. We use only these random-exposure views, in the main feed (tab 1; 99.3\% of random views; other tabs have no click affordance). This gives 1,178,025 views by 27,000 users of 7,537 videos (median 22 views per user). Each view has eight binary signals: \emph{click}, \emph{long view}, \emph{like}, \emph{follow} (the creator), \emph{comment}, \emph{forward} (share), \emph{hate} (``not interested''), and \emph{profile} (visit the creator's profile). They are very unbalanced: 17.7\% of views are clicked, but follow, comment and forward each happen on fewer than 0.04\% (about 300--400 views in total; Table~\ref{tab:data} in Appendix~\ref{app:data}).
+We group users four ways using the dataset's user features, binning small categories so each group has at least 3,000 users: \emph{activity} (full / high / lower), \emph{account age} (730+ / 366--730 / $\le$365 days), \emph{creator status} (has posted a video or not), and \emph{accounts followed} ($>$250 / 51--250 / $\le$50). The first listed group is the reference.
+
+\subsection{Measurement model}
+For view $i$ by a user in group $g$, with signals $Y_{i1},\dots,Y_{iK}$ ($K=8$),
+\begin{equation}
+\label{eq:model}
+\operatorname{logit} P(Y_{ik}=1 \mid V_i, \mathbf{Y}_{i,\mathrm{pa}(k)}) = a_{kg} V_i + b_{kg} + \textstyle\sum_{j\in \mathrm{pa}(k)} c_{kgj} Y_{ij}, \qquad V_i \sim \mathcal{N}(\mu_g, \sigma_g^2).
+\end{equation}
+$V_i$ is the hidden value of the view, $a_{kg}$ is how strongly signal $k$ tracks value in group $g$, and $b_{kg}$ is how readily it fires regardless of value. In the \textbf{standard 2PL} the parent sets $\mathrm{pa}(k)$ are empty, so signals are independent given $V$. In the \textbf{dependence 2PL}, following \citet{hoskens1997parametric}, long view depends on click, and every other signal depends on both click and long view, so $c_{kgj}$ captures the part of ``liking after watching'' that is about watching rather than value. Because the signals are ordered (click, then long view, then the rest), the product of these conditionals is a proper joint distribution. We integrate $V$ out with 41-node Gauss--Hermite quadrature and fit by maximum marginal likelihood \citep{bock1981marginal} with L-BFGS in PyTorch. Each grouping's views collapse to fewer than 200 distinct (group, response pattern) rows with counts, so one fit takes seconds. A weak $\mathcal{N}(0,5^2)$ prior on slopes and dependence terms keeps rare-signal estimates finite in bootstrap draws; with $\sim$10$^6$ views it has no visible effect on point estimates. We fix the sign of $V$ so long view has a positive slope.
+
+\textbf{Anchors and linking.} We fix $\mu=0,\sigma=1$ in the reference group. Signal $A$ is an anchor if $a_{Ag}$ and $b_{Ag}$ are equal across groups. With a single anchor, the model whose only cross-group constraint is the anchor has exactly the same likelihood as fitting each group separately on its own $\mathcal{N}(0,1)$ scale, because the anchor constraint just picks each group's location and scale. If group $g$'s separate fit gives the anchor slope $\alpha_{Ag}$ and intercept $\beta_{Ag}$, then
+\begin{equation}
+\label{eq:link}
+\sigma_g = \alpha_{Ag}/\alpha_{A0}, \qquad \mu_g = (\beta_{Ag}-\beta_{A0})/\alpha_{A0}, \qquad a_{kg} = \alpha_{kg}/\sigma_g, \qquad b_{kg} = \beta_{kg} - a_{kg}\mu_g .
+\end{equation}
+So we fit each group once and get all eight single-anchor models from Eq.~\ref{eq:link} (a unit test checks the likelihood equivalence). If $\alpha_{Ag}$ and $\alpha_{A0}$ have opposite signs, $\sigma_g<0$ and the anchor cannot be invariant; we mark those cases as unusable. Eq.~\ref{eq:link} also makes the point of \citet{bechger2015statistical} concrete: the DIF of $k$ under anchor $A$ depends only on ratios such as $\alpha_{kg}/\alpha_{Ag}$, so a test of ``$k$ has DIF given anchor $A$'' is a test that $k$ and $A$ function differently relative to each other. A rejection means at least one of the two has DIF.
+
+\subsection{DIF tests, effect sizes and decision rules}
+\label{sec:rules}
+\textbf{Inference with clustered views.} Views of the same user are not independent, so a likelihood-ratio (LR) test that treats all 1.2M views as independent is anti-conservative as well as overpowered. Our main test is a Wald test whose covariance comes from a cluster bootstrap over users \citep{cameron2008bootstrap}: we resample users with replacement within each group ($B=200$), refit every group, and link each replicate through every anchor. For signal $k$ under anchor $A$, the test statistic is $W=\hat{\boldsymbol\delta}^\top \hat\Sigma_B^{-1}\hat{\boldsymbol\delta}$, where $\hat{\boldsymbol\delta}$ stacks all of $k$'s group differences ($\Delta a$, $\Delta b$, and $\Delta c$ in the dependence model) for every focal group. We compare $W$ to a $\chi^2$ with $\dim\boldsymbol\delta$ degrees of freedom. For comparison we also run the naive LR test, which refits the joint model with $k$'s parameters constrained.
+
+\textbf{Effect size.} For focal group $g$ versus the reference group $r$ we use the expected absolute log-odds difference of the signal at the same value,
+\begin{equation}
+\mathrm{ES}_{kg} = \mathbb{E}_{V\sim\mathcal{N}(\mu_g,\sigma_g^2),\,\mathbf{w}\mid V}\big[\,|(a_{kg}-a_{kr})V + (b_{kg}-b_{kr}) + (\mathbf{c}_{kg}-\mathbf{c}_{kr})^\top \mathbf{w}|\,\big],
+\end{equation}
+averaging over the focal group's value distribution and, in the dependence model, its watch states $\mathbf{w}$.
+
+\textbf{Pre-specified rule.} Before running any DIF test we committed these rules to the repository (\texttt{config.yaml}, first commit). There is one omnibus test per (grouping, anchor, signal): 4$\times$8$\times$7 = 224 tests per model. We apply a Holm correction \citep{holm1979simple} across all of them. A test counts as \textbf{large DIF} only if its Holm-adjusted $p<.05$ \emph{and} $\max_g \mathrm{ES}_{kg}\ge 0.64$; it counts as moderate if $0.43\le\max_g\mathrm{ES}<0.64$. Otherwise a significant result is negligible. The cut-points are the ETS ``C'' and ``B'' thresholds for Mantel--Haenszel DIF (1.5 and 1.0 on the delta scale, divided by 2.35 to convert to log-odds; \citealp{zwick2012review}).
+
+\subsection{Local dependence, lasso anchors, and what DIF does to value estimates}
+\textbf{Local dependence.} On all views pooled, we compare the standard and dependence 2PL with an LR test of the 13 dependence terms. For every signal pair, we compare the observed co-occurrence with the model-implied one (computed exactly by summing over all $2^8$ patterns) using the observed/expected ratio and a $G^2$ statistic on the $2\times2$ table \citep{chen1997local}, with Bonferroni correction over the 28 pairs. We also compute Yen's $Q_3$ \citep{yen1984effects}, the correlation between residuals $y_k-\hat P(y_k{=}1\mid \widehat{V}, \text{parents})$.
+
+\textbf{Lasso anchor selection.} Following \citet{belzak2020improving}, we let every signal's group differences be free but add $\lambda\sum|\Delta|$ to the per-view negative log-likelihood. We solve this along a path of 20 values of $\lambda$ using proximal Newton steps (exact Hessian, coordinate-descent inner solver), starting from the no-DIF model, and pick $\lambda$ by BIC. Signals whose differences are all exactly zero at that $\lambda$ are the selected anchors.
+
+\textbf{Value of a signal.} To see what DIF means in practice, we compute for each group the average increase in a view's posterior mean value $\mathbb{E}[V\mid\mathbf{Y}]$ when one signal is switched from 0 to 1, holding the other signals fixed. We compare this under the no-DIF model (all signal parameters shared, as shared feed weights assume) and the lasso DIF model.
+
+% ===============================================================
+\section{Results}
+\label{sec:results}
+
+%%RESULTS%%
+
+% ===============================================================
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+%%DISCUSSION%%
+
+% ===============================================================
+\section{Conclusion and future work}
+\label{sec:conclusion}
+
+%%CONCLUSION%%
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+%%APPENDIX%%
+
+\end{document}
