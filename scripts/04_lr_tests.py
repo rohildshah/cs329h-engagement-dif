@@ -15,6 +15,7 @@ from difeng.pipeline import get_views, grouping_data, parse_args, setup
 
 
 def job(arg):
+    """Run the naive LR tests for one (variant, grouping) pair (runs in a subprocess)."""
     import torch
     torch.set_num_threads(1)
     ctx, variant, grouping = arg

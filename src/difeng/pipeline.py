@@ -68,10 +68,13 @@ def grouping_data(ctx: dict, views, grouping: str, with_users=True):
 
 def child_seed(cfg: dict, *keys: str) -> np.random.SeedSequence:
     """Deterministic SeedSequence for a named sub-analysis (e.g. ('boot', variant, grouping))."""
+    # crc32 gives a stable integer per name (Python's hash() is salted per process),
+    # so each analysis gets the same independent stream on every run and machine.
     entropy = [cfg["seed"]] + [zlib.crc32(k.encode()) for k in keys]
     return np.random.SeedSequence(entropy)
 
 
 def save_json(obj, path: Path) -> None:
+    """Write ``obj`` as indented JSON, converting numpy arrays/scalars to lists."""
     with open(path, "w") as f:
         json.dump(obj, f, indent=2, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))

@@ -30,10 +30,14 @@ def simulate_views(truth: FitResult, n_users_per_group: int, views_per_user: int
     for g in range(G):
         n_users = n_users_per_group
         sd = truth.sigma[g]
+        # Split Var(V) = sd^2 into a user-level part (shared by all of a user's
+        # views) and a view-level part, so the per-view marginal stays N(mu, sd^2).
         u = rng.normal(0.0, np.sqrt(user_share) * sd, n_users)
         uid = np.repeat(np.arange(n_users), views_per_user)
         V = truth.mu[g] + u[uid] + rng.normal(0.0, np.sqrt(1 - user_share) * sd, len(uid))
         Y = np.zeros((len(uid), K), dtype=np.int8)
+        # Draw signals in order; Y @ c only sees columns already drawn because c
+        # is non-zero only for earlier (parent) columns.
         for k in range(K):
             eta = truth.a[g, k] * V + truth.b[g, k] + Y @ truth.c[g, k]
             Y[:, k] = rng.random(len(uid)) < sigmoid(eta)

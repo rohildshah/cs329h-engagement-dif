@@ -52,6 +52,8 @@ def unpack_per_group(arrs: dict, idx=None) -> list:
 def user_groups(pd_: PatternData) -> np.ndarray:
     """Group index of each user (row of ``user_pattern``)."""
     up = pd_.user_pattern.tocsr()
+    # A user belongs to exactly one group, so the group of any one of their
+    # patterns (here the first non-zero column of their row) is their group.
     first = up.indices[up.indptr[:-1]]
     return pd_.group[first]
 
@@ -60,9 +62,13 @@ def bootstrap_counts(pd_: PatternData, rng: np.random.Generator) -> np.ndarray:
     """Pattern counts for one cluster-bootstrap replicate, resampling users within each group."""
     ug = user_groups(pd_)
     weights = np.zeros(len(ug))
+    # Resampling users with replacement = multinomial draw of how many times each
+    # user appears. Doing it within each group keeps group sizes fixed. Views are
+    # never resampled individually, so within-user dependence is preserved.
     for g in range(pd_.n_groups):
         members = np.flatnonzero(ug == g)
         weights[members] = rng.multinomial(len(members), np.full(len(members), 1 / len(members)))
+    # (users x patterns) matrix of view counts, weighted by user multiplicity.
     return pd_.user_pattern.T @ weights
 
 
@@ -88,6 +94,8 @@ def run_bootstrap(pd_: PatternData, signals: list, watch, n_boot: int, seed_seq:
     """
     seeds = [int(s.generate_state(1)[0]) for s in seed_seq.spawn(n_boot)]
     n_workers = n_workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    # Round-robin split of replicates across workers; `order` records which
+    # replicate ends up at which position so the original order can be restored.
     chunks = [seeds[i::n_workers] for i in range(n_workers)]
     order = [i for c in range(n_workers) for i in range(n_boot)[c::n_workers]]
     jobs = [(pd_, signals, watch, ch, warm, n_quad) for ch in chunks if ch]
@@ -103,6 +111,7 @@ def run_bootstrap(pd_: PatternData, signals: list, watch, n_boot: int, seed_seq:
 
 def dif_vector(res: FitResult, k: int) -> np.ndarray:
     """Group differences (focal - reference) of all parameters of signal k, flattened."""
+    # Parents of k = columns of c with any non-zero entry (empty for the standard 2PL).
     pa = np.flatnonzero(res.c[:, k].any(0)) if res.c.any() else np.array([], int)
     rows = [res.a[1:, k] - res.a[0, k], res.b[1:, k] - res.b[0, k]]
     rows += [res.c[1:, k, j] - res.c[0, k, j] for j in pa]
@@ -111,7 +120,10 @@ def dif_vector(res: FitResult, k: int) -> np.ndarray:
 
 def wald_test(est: np.ndarray, boot: np.ndarray) -> tuple:
     """Wald statistic with bootstrap covariance; returns (W, df, p)."""
+    # Covariance of the DIF vector across bootstrap replicates (users resampled),
+    # so it reflects clustering of views within users.
     cov = np.cov(boot, rowvar=False).reshape(len(est), len(est))
+    # Pseudo-inverse guards against a near-singular covariance for rare signals.
     W = float(est @ np.linalg.pinv(cov) @ est)
     df = len(est)
     return W, df, float(stats.chi2.sf(W, df))
@@ -124,6 +136,8 @@ def holm(p: np.ndarray) -> np.ndarray:
     m = len(p)
     adj = np.empty(m)
     running = 0.0
+    # The i-th smallest p-value is multiplied by (m - i); the running max keeps
+    # the adjusted values monotone, as the step-down procedure requires.
     for rank, i in enumerate(order):
         running = max(running, (m - rank) * p[i])
         adj[i] = min(1.0, running)
@@ -154,7 +168,9 @@ def anchor_sweep_table(point: dict, boot: dict, signals: list, watch_idx: list, 
     boot_groups = [unpack_per_group(boot, b) for b in range(B)]
     K, G = len(signals), len(group_labels)
     for A in range(K):
+        # Linking is analytic, so every anchor reuses the same per-group fits.
         res = link(per_group, A)
+        # A negative group SD means the anchor's slope changes sign between groups.
         ok = bool(np.all(res.sigma > 0))
         boot_links = [link(bg, A) for bg in boot_groups]
         for k in range(K):
@@ -192,7 +208,10 @@ def finalize_classification(table: pd.DataFrame, rules: dict) -> pd.DataFrame:
     omnibus test in the table (one per grouping x anchor x signal).
     """
     keys = ["grouping", "anchor", "signal"]
+    # The table has one row per focal group; the omnibus p is shared across those
+    # rows, and the decision uses the largest ES over focal groups.
     tests = table.groupby(keys, sort=False).agg(p=("p", "first"), es_max=("es", "max")).reset_index()
+    # Tests with an unusable anchor have p = NaN and are left out of the Holm family.
     finite = np.isfinite(tests["p"])
     tests["p_holm"] = np.nan
     tests.loc[finite, "p_holm"] = holm(tests.loc[finite, "p"].to_numpy())
@@ -220,6 +239,8 @@ def lr_tests(pd_: PatternData, per_group: list, signals: list, watch, anchors: l
                 continue
             free = [x for x in signals if x != s]
             res = fit_model(pd_, signals, watch, free=free, invariant_ab=(A,), n_quad=n_quad, warm=start)
+            # Clamp at 0: the weak ridge prior can make the constrained joint fit
+            # very slightly better than the separate fits.
             lr = max(0.0, 2 * (base_ll - res.loglik))
             # Per-group fits have the same parameter count as the single-anchor joint model.
             df = sum(r.n_params for r in per_group) - res.n_params

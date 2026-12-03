@@ -54,6 +54,8 @@ def build_views(cfg: dict) -> pd.DataFrame:
     log = pd.read_csv(log_path, usecols=usecols)
     if not (log["is_rand"] == 1).all():
         raise ValueError("Expected only random-exposure views (is_rand == 1) in the random log.")
+    # Keep only the main feed: other tabs have almost no clicks, so the click
+    # signal (and everything nested under it) would mean something different there.
     log = log[log["tab"].isin(cfg["data"]["tabs"])]
 
     views = pd.DataFrame({"user_id": log["user_id"].to_numpy(), "video_id": log["video_id"].to_numpy()})
@@ -62,6 +64,8 @@ def build_views(cfg: dict) -> pd.DataFrame:
 
     users = pd.read_csv(users_path)
     for gname, spec in cfg["groupings"].items():
+        # Map each raw category string (e.g. "(10,50]") to its coarser bin label;
+        # unmapped values (e.g. UNKNOWN activity) become NaN and are excluded later.
         lookup = {}
         for label, raw_values in spec["bins"].items():
             for v in raw_values:
@@ -95,10 +99,12 @@ class PatternData:
 
     @property
     def n_groups(self) -> int:
+        """Number of groups."""
         return len(self.group_labels)
 
     @property
     def n_views(self) -> float:
+        """Total number of views (sum of pattern counts)."""
         return float(self.counts.sum())
 
     def with_counts(self, counts: np.ndarray) -> "PatternData":
@@ -129,7 +135,7 @@ def compress(views: pd.DataFrame, signals: list, grouping: str | None, group_ord
     if grouping is None:
         df = df.assign(_g="all")
         grouping, group_order = "_g", ["all"]
-    df = df[df[grouping].isin(group_order)]
+    df = df[df[grouping].isin(group_order)]  # drops users outside every bin
     gidx = pd.Categorical(df[grouping], categories=group_order).codes.astype(np.int64)
 
     Ymat = df[signals].to_numpy().astype(np.int64)
@@ -138,12 +144,15 @@ def compress(views: pd.DataFrame, signals: list, grouping: str | None, group_ord
     key = gidx * (1 << K) + (Ymat * (1 << np.arange(K))).sum(1)
     uniq, inv, counts = np.unique(key, return_inverse=True, return_counts=True)
 
+    # Decode the keys back into group index and 0/1 pattern.
     group = uniq >> K
     bits = uniq & ((1 << K) - 1)
     Y = ((bits[:, None] >> np.arange(K)) & 1).astype(np.int64)
 
     user_pattern = None
     if with_users:
+        # Sparse (user x pattern) count matrix: entry (u, p) = number of user u's
+        # views with pattern p. The bootstrap reweights its rows.
         uid, ucode = np.unique(df["user_id"].to_numpy(), return_inverse=True)
         user_pattern = sp.csr_matrix(
             (np.ones(len(df)), (ucode, inv)), shape=(len(uid), len(uniq))

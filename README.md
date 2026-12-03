@@ -133,3 +133,8 @@ All code was written for this project. The lasso DIF method follows Belzak
 package `regDIF`. The dependence model follows Hoskens & De Boeck (1997). AI
 assistance (Claude) was used while writing the code; see the AI-use statement
 in the paper.
+
+## License
+
+Code: MIT (see `LICENSE`). The KuaiRand data is not redistributed here; it is
+downloaded from its original source and is licensed CC BY-SA 4.0.

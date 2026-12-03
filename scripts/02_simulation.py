@@ -36,6 +36,7 @@ ANCHOR = "comment"  # true DIF-free, non-watch anchor (watch slopes are weakly i
 
 
 def one_rep(arg):
+    """Simulate, fit, bootstrap and lasso one (scenario, replicate) pair (runs in a subprocess)."""
     import torch
     torch.set_num_threads(1)
     cfg, scenario, rep, n_boot, n_quad = arg

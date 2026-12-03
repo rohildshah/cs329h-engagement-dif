@@ -158,12 +158,17 @@ class MultiGroup2PL:
         """Group-specific (a, b, c, mu, sigma) tensors from raw parameters + masks."""
         G = self.G
         zero = lambda t: torch.zeros((1,) + tuple(t.shape[1:]))  # noqa: E731
+        # Deviations are stored only for non-reference groups; prepend a zero row
+        # for the reference group, then multiply by the "free" masks so that
+        # constrained signals (e.g. the anchor) share the reference parameters.
         da = torch.cat([zero(p["da"]), p["da"]]) * self.m_ab
         db = torch.cat([zero(p["db"]), p["db"]]) * self.m_ab
         dc = torch.cat([zero(p["dc"]), p["dc"]]) * self.m_c[None, :, None]
         a = p["a"][None, :] + da
         b = p["b"][None, :] + db
-        c = (p["c"][None] + dc) * self.D[None]
+        c = (p["c"][None] + dc) * self.D[None]  # D zeroes c outside the parent structure
+        # The reference group's V is fixed to N(0, 1) for identification; other
+        # groups get their own mean and (log-parameterised, so positive) SD.
         if self.spec.free_dist and G > 1:
             mu = torch.cat([torch.zeros(1), p["mu"]])
             sig = torch.cat([torch.ones(1), torch.exp(p["logsig"])])
@@ -175,21 +180,31 @@ class MultiGroup2PL:
     def pattern_loglik(self, p: dict, Y: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
         """Log marginal probability of each response pattern (vector of length P)."""
         a, b, c, mu, sig = self.effective(p)
+        # Map the standard-normal quadrature nodes to each pattern's group scale.
         X = mu[g][:, None] + sig[g][:, None] * self.z[None, :]           # (P, Q) node values of V
+        # Parent signals are observed in the pattern itself, so their effect is a
+        # fixed offset per pattern; the recursive factorisation needs no extra sum.
         dep = torch.einsum("pkj,pj->pk", c[g], Y)                         # (P, K) dependence offsets
         eta = a[g][:, None, :] * X[:, :, None] + (b[g] + dep)[:, None, :]  # (P, Q, K)
         Yq = Y[:, None, :]
+        # Bernoulli log-likelihood of the whole pattern at each node (logsigmoid
+        # is numerically stable for the very negative intercepts of rare signals).
         ll = (Yq * F.logsigmoid(eta) + (1 - Yq) * F.logsigmoid(-eta)).sum(-1)
+        # Integrate V out: log sum_q w_q P(pattern | V = node_q), in log space.
         return torch.logsumexp(ll + self.logw[None, :], dim=1)
 
     def objective(self, p: dict, data: dict, n: float) -> torch.Tensor:
         """Per-view negative log-likelihood plus the weak ridge prior."""
+        # Each row is a distinct response pattern; weighting by its count gives
+        # the same likelihood as summing over all ~1M individual views. Dividing
+        # by n keeps the objective O(1) so L-BFGS tolerances are scale-free.
         nll = -(data["w"] * self.pattern_loglik(p, data["Y"], data["g"])).sum() / n
         ridge = sum((p[k] ** 2).sum() for k in ("a", "c", "da", "dc")) / (2 * PRIOR_SD**2 * n)
         return nll + ridge
 
     @staticmethod
     def to_tensors(pd_: PatternData) -> dict:
+        """Convert collapsed pattern data to tensors: patterns Y, group ids g, counts w."""
         return {
             "Y": torch.tensor(pd_.Y, dtype=torch.float64),
             "g": torch.tensor(pd_.group, dtype=torch.long),
@@ -228,12 +243,15 @@ class MultiGroup2PL:
                                 line_search_fn="strong_wolfe")
 
         def closure():
+            """Re-evaluate objective and gradient (L-BFGS calls this during line search)."""
             opt.zero_grad()
             f = self.objective(p, data, n)
             f.backward()
             return f
 
         opt.step(closure)
+        # A single LBFGS.step runs up to max_iter iterations; hitting the cap
+        # means the tolerances were not reached.
         converged = opt.state[opt._params[0]]["n_iter"] < max_iter
         self.params = {k: v.detach() for k, v in p.items()}
         return self._result(data, n, converged)
@@ -248,6 +266,7 @@ class MultiGroup2PL:
         return canonicalize(res)
 
     def count_params(self) -> int:
+        """Number of free parameters (used for BIC and LR-test degrees of freedom)."""
         s = self.spec
         n_c = int(s.D.sum())
         k = 2 * self.K + n_c
@@ -260,6 +279,11 @@ class MultiGroup2PL:
 
 def canonicalize(res: FitResult, orient_signal: int = 1) -> FitResult:
     """Fix the sign of V so that the orienting signal (default long_view) has a > 0 in the reference group."""
+    # The likelihood is unchanged by V -> -V (with a -> -a, mu -> -mu), so the
+    # direction of V must be pinned. b and c do not involve V and stay as they are.
+    # Caveat: under the dependence model long_view's slope is weakly identified,
+    # so in a few bootstrap replicates it can be near zero and this flip misfires
+    # (those replicates are then dropped by the anchor sign check in linking).
     if res.a[0, orient_signal] < 0:
         res.a, res.mu = -res.a, -res.mu
     return res
@@ -315,10 +339,16 @@ def link(per_group: list, anchor: int) -> FitResult:
     alpha = np.stack([r.a[0] for r in per_group])   # (G, K)
     beta = np.stack([r.b[0] for r in per_group])
     c = np.stack([r.c[0] for r in per_group])
+    # Solve for each group's scale and location from the anchor alone
+    # (row 0 is the reference group, so sig[0] = 1 and mu[0] = 0).
     sig = alpha[:, anchor] / alpha[0, anchor]
     mu = (beta[:, anchor] - beta[0, anchor]) / alpha[0, anchor]
+    # Re-express every signal on the common V scale: alpha Z + beta = a V + b
+    # with Z = (V - mu) / sig.
     a = alpha / sig[:, None]
     b = beta - a * mu[:, None]
+    # Linking is a reparameterisation, so the log-likelihood is just the sum of
+    # the separate fits.
     ll = sum(r.loglik for r in per_group)
     npar = sum(r.n_params for r in per_group)
     return FitResult(a, b, c, mu, sig, ll, npar, None, all(r.converged for r in per_group))
@@ -329,6 +359,7 @@ def link(per_group: list, anchor: int) -> FitResult:
 # ---------------------------------------------------------------------------
 
 def _eta(res: FitResult, Y: np.ndarray, g: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """Linear predictor (P, Q, K) at each quadrature node; numpy twin of pattern_loglik."""
     X = res.mu[g][:, None] + res.sigma[g][:, None] * z[None, :]
     dep = np.einsum("pkj,pj->pk", res.c[g], Y)
     return res.a[g][:, None, :] * X[:, :, None] + (res.b[g] + dep)[:, None, :]
@@ -339,8 +370,9 @@ def posterior(res: FitResult, Y: np.ndarray, g: np.ndarray, n_quad=61) -> tuple:
     z, w = gauss_hermite(n_quad)
     eta = _eta(res, Y.astype(float), g, z)
     Yq = Y[:, None, :]
+    # Unnormalised log posterior over nodes: log P(pattern | V_q) + log prior weight.
     ll = (Yq * -np.logaddexp(0, -eta) + (1 - Yq) * -np.logaddexp(0, eta)).sum(-1) + np.log(w)[None]
-    ll -= ll.max(1, keepdims=True)
+    ll -= ll.max(1, keepdims=True)  # subtract the max before exp to avoid underflow
     post = np.exp(ll)
     post /= post.sum(1, keepdims=True)
     X = res.mu[g][:, None] + res.sigma[g][:, None] * z[None, :]
@@ -368,6 +400,7 @@ def implied_pattern_probs(res: FitResult, group: int, n_quad=61) -> np.ndarray:
 
 
 def sigmoid(x):
+    """Logistic function 1 / (1 + exp(-x)) for numpy arrays."""
     return 1.0 / (1.0 + np.exp(-x))
 
 
@@ -379,6 +412,7 @@ def watch_config_weights(res: FitResult, group: int, watch_idx: list, z: np.ndar
     """
     K = res.a.shape[1]
     W = len(watch_idx)
+    # Enumerate all 2^W on/off combinations of the watch signals (bit pos = signal pos).
     configs = np.zeros((1 << W, K))
     for ci in range(1 << W):
         for pos, j in enumerate(watch_idx):
@@ -386,6 +420,8 @@ def watch_config_weights(res: FitResult, group: int, watch_idx: list, z: np.ndar
     V = res.mu[group] + res.sigma[group] * z
     probs = np.ones((len(z), len(configs)))
     for ci, y in enumerate(configs):
+        # P(config | V) = product of the recursive conditionals of each watch
+        # signal (e.g. P(click | V) * P(long_view | V, click)).
         for j in watch_idx:
             eta = res.a[group, j] * V + res.b[group, j] + res.c[group, j] @ y
             pj = sigmoid(eta)
@@ -405,6 +441,8 @@ def dif_effect_size(res: FitResult, k: int, focal: int, ref: int = 0, watch_idx=
     da = res.a[focal, k] - res.a[ref, k]
     db = res.b[focal, k] - res.b[ref, k]
     dc = res.c[focal, k] - res.c[ref, k]
+    # Dependence model: the group gap also depends on the watch state, so average
+    # over watch configurations as well as V. Otherwise only V matters.
     if len(watch_idx) and np.any(res.c[:, k] != 0):
         configs, probs = watch_config_weights(res, focal, list(watch_idx), z)
         diff = da * V[:, None] + db + (configs @ dc)[None, :]

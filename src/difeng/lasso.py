@@ -42,6 +42,7 @@ class FlatLassoProblem:
         self.K, self.G, self.D = K, G, D
 
     def unflatten(self, theta: torch.Tensor) -> dict:
+        """Scatter the flat vector back into the model's named parameter tensors."""
         p = {k: torch.zeros_like(v) for k, v in self.model.params.items()}
         i = 0
         for (name, mask, _), s in zip(self.blocks, self.sizes):
@@ -52,6 +53,7 @@ class FlatLassoProblem:
         return p
 
     def flatten(self, p: dict) -> np.ndarray:
+        """Gather the active entries of named parameter tensors into one flat vector."""
         return np.concatenate([p[name].detach().numpy()[mask] for name, mask, _ in self.blocks])
 
     def smooth(self, theta: torch.Tensor) -> torch.Tensor:
@@ -59,16 +61,19 @@ class FlatLassoProblem:
         return self.model.objective(self.unflatten(theta), self.data, self.n)
 
     def loglik(self, theta: np.ndarray) -> float:
+        """Total (not per-view) log-likelihood at ``theta``, without prior or penalty; used for BIC."""
         p = self.unflatten(torch.tensor(theta))
         with torch.no_grad():
             return float((self.data["w"] * self.model.pattern_loglik(p, self.data["Y"], self.data["g"])).sum())
 
     def to_result(self, theta: np.ndarray, n_params: int) -> FitResult:
+        """Convert a flat solution to a :class:`FitResult` on the common scale."""
         self.model.params = self.unflatten(torch.tensor(theta))
         return self.model._result(self.data, self.n, True, n_params)
 
 
 def _soft(x, t):
+    """Soft-thresholding operator: the proximal map of t * |x|."""
     return np.sign(x) * np.maximum(np.abs(x) - t, 0.0)
 
 
@@ -83,12 +88,15 @@ def _cd_quadratic(g, H, theta, lam_vec, iters=500, tol=1e-12):
             # Gradient of the quadratic part w.r.t. d_i, excluding the d_i term itself.
             r = g[i] + Hd[i] - diag[i] * d[i]
             if lam_vec[i] > 0:
+                # Penalised coordinate: closed-form minimiser of a 1-D quadratic plus
+                # |theta_i + d_i| is a soft-threshold of the unpenalised solution.
                 new_x = _soft(diag[i] * (theta[i]) - r, lam_vec[i]) / diag[i]
                 new_d = new_x - theta[i]
             else:
                 new_d = -r / diag[i]
             delta = new_d - d[i]
             if delta != 0.0:
+                # Update H @ d incrementally instead of recomputing it (O(n) not O(n^2)).
                 Hd += H[:, i] * delta
                 d[i] = new_d
                 max_change = max(max_change, abs(delta))
@@ -109,10 +117,13 @@ def prox_newton(prob: FlatLassoProblem, theta0: np.ndarray, lam: float, max_oute
         val = prob.smooth(th_t)
         g = torch.autograd.grad(val, th_t)[0].numpy()
         H = torch.autograd.functional.hessian(prob.smooth, torch.tensor(theta)).numpy()
-        H = 0.5 * (H + H.T)
+        H = 0.5 * (H + H.T)  # symmetrise away autograd round-off
+        # Floor the eigenvalues so the quadratic model is strictly convex and
+        # coordinate descent is well defined even where the likelihood is flat.
         w, V = np.linalg.eigh(H)
         H = (V * np.maximum(w, 1e-8 * max(w.max(), 1e-12) + 1e-10)) @ V.T
         d = _cd_quadratic(g, H, theta, lam_vec)
+        # Backtracking line search on the true penalised objective.
         step, accepted = 1.0, False
         for _ in range(30):
             cand = theta + step * d
@@ -126,6 +137,7 @@ def prox_newton(prob: FlatLassoProblem, theta0: np.ndarray, lam: float, max_oute
         theta, Fold, Fcur = cand, Fcur, Fc
         if np.max(np.abs(step * d)) < tol or Fold - Fcur < 1e-13:
             break
+    # Snap numerically-zero deviations to exactly zero so anchor sets are crisp.
     theta[(prob.penalised) & (np.abs(theta) < 1e-10)] = 0.0
     return theta
 
@@ -150,17 +162,22 @@ def lasso_path(pd_: PatternData, signals: list, watch, n_lambda=30, ratio=1e-4, 
 
     th_t = torch.tensor(theta, requires_grad=True)
     g = torch.autograd.grad(prob.smooth(th_t), th_t)[0].numpy()
+    # At the no-DIF model, a deviation leaves zero only if |gradient| > lambda, so
+    # just above the largest such gradient every deviation stays zero: the path
+    # starts at the no-DIF model and decreases lambda geometrically.
     lam_max = float(np.abs(g[prob.penalised]).max()) * 1.01
     lams = lam_max * np.logspace(0, np.log10(ratio), n_lambda)
 
     unpen = int((~prob.penalised).sum())
     out = {"lambda": lams, "bic": [], "loglik": [], "n_nonzero": [], "dev_norm": [], "thetas": []}
     for lam in lams:
+        # Warm start each lambda from the previous solution.
         theta = prox_newton(prob, theta, lam)
         ll = prob.loglik(theta)
         nz = int(np.count_nonzero(theta[prob.penalised]))
         out["loglik"].append(ll)
         out["n_nonzero"].append(nz)
+        # BIC counts the unpenalised parameters plus the non-zero deviations.
         out["bic"].append(-2 * ll + np.log(prob.n) * (unpen + nz))
         out["dev_norm"].append(per_signal_deviation(prob, theta))
         out["thetas"].append(theta.copy())

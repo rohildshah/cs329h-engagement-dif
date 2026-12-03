@@ -26,6 +26,7 @@ VARIANT = "dependence"
 
 
 def load_npz(path):
+    """Load a saved .npz of fits, with a clear error if an earlier step was not run."""
     if not path.exists():
         raise FileNotFoundError(f"{path} missing; run the earlier pipeline steps first (see Makefile).")
     return dict(np.load(path, allow_pickle=True))

@@ -41,6 +41,7 @@ def q3_matrix(res, Y, counts):
 
 
 def g2(obs, exp):
+    """Likelihood-ratio G^2 = 2 sum O log(O/E) over cells with O > 0."""
     m = obs > 0
     return 2 * float((obs[m] * np.log(obs[m] / exp[m])).sum())
 

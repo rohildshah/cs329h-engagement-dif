@@ -15,6 +15,7 @@ RARE = {"follow", "comment", "forward"}
 
 
 def fmt(cell: str) -> str:
+    """Format a ';'-separated signal list as abbreviations ('--' if empty)."""
     items = [s for s in str(cell).split(";") if s]
     if not items:
         return "--"

@@ -18,6 +18,7 @@ RATIO = 1e-2
 
 
 def job(arg):
+    """Fit the lasso path for one (variant, grouping) pair (runs in a subprocess)."""
     import torch
     torch.set_num_threads(1)
     ctx, variant, grouping = arg
