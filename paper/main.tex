@@ -32,7 +32,7 @@
 
 \begin{abstract}
 Recommendation feeds infer how much users value videos from engagement signals such as clicks, likes and follows, and combine them with weights shared across all users. This only makes sense if each signal means the same thing for every user. We test that assumption with differential item functioning (DIF) from psychometrics: among views with the same latent value, does a signal fire at different rates for different user groups? On 1.18M randomly exposed views from the KuaiRand dataset, we fit multi-group two-parameter logistic models for eight signals across four user groupings (activity, account age, creator status, accounts followed). We find that the standard model fails because signals presuppose watching; a dependence-aware model fixes this. Naive view-level tests flag DIF in 40--69\% of tests. With user-clustered bootstrap inference and a pre-specified effect-size and Holm rule, only 5 of 210 tests show large DIF, and none of them holds up when the anchor changes. Group-mean comparisons can flip sign depending on the anchor, and lasso anchor selection mostly picks the rarest signals, which have too little data to show DIF. Engagement signals cannot currently be shown to be either comparable or incomparable across these groups, and claims in either direction depend heavily on modeling choices.
-Code and results: \url{https://github.com/rohildshah/cs329h-engagement-dif}. Integrity, AI-use and impact statements: Appendix~\ref{app:statements}.
+Code and results: \url{https://github.com/rohildshah/cs329h-engagement-dif}. Integrity, AI-use and impact statements: Section~\ref{app:statements}.
 \end{abstract}
 
 % ===============================================================
@@ -143,7 +143,7 @@ The dependence 2PL (built to mitigate the above issue) improves the fit by 514 l
   \label{fig:sweep}
 \end{figure}
 
-Table~\ref{tab:dif} shows how much the answer depends on the testing procedure. The naive view-level LR test from the pre-analysis plan rejects 155 of 224 tests (69\%) under the standard 2PL and 84 of 210 (40\%) under the dependence 2PL, and still 111 and 54 after Holm correction. This concern about over-powered behavior was also brought up in the instructor feedback of the pre-analysis plan. The only reason every test doesn't reject is because the rarest signals carry very little information, even in 1.2M views. Accounting for user clustering changes the picture: under the same standard 2PL, Holm-significant tests drop from 111 (naive LR) to 38 (cluster Wald). Under the dependence model, only 27 of 210 cluster-bootstrap Wald tests (13\%) have $p<.05$ before correction, and 5 of 210 usable tests are significant after Holm correction. All 5 are also large in effect size, so the effect-size rule does not remove any additional tests here. Its main job is in the standard 2PL, where it marks 3 Holm-significant tests as negligible and 2 as moderate.
+Table~\ref{tab:dif} shows how much the answer depends on the testing procedure. A naive view-level LR test rejects 155 of 224 tests (69\%) under the standard 2PL and 84 of 210 (40\%) under the dependence 2PL, and still 111 and 54 after Holm correction (dependence counts are upper bounds: some fits hit the iteration cap). This concern about over-powered behavior was also brought up in the instructor feedback of the pre-analysis plan. The only reason every test doesn't reject is because the rarest signals carry very little information, even in 1.2M views. Accounting for user clustering changes the picture: under the same standard 2PL, Holm-significant tests drop from 111 (naive LR) to 38 (cluster Wald). Under the dependence model, only 27 of 210 cluster-bootstrap Wald tests (13\%) have $p<.05$ before correction, and 5 of 210 usable tests are significant after Holm correction. All 5 are also large in effect size, so the effect-size rule does not remove any additional tests here. Its main job is in the standard 2PL, where it marks 3 Holm-significant tests as negligible and 2 as moderate.
 
 The effect sizes themselves are not small. Under the dependence model, the median largest ES is 1.52 log-odds and 80\% of cells exceed the 0.64 ``large'' threshold \emph{as point estimates} (Figure~\ref{fig:sweep}). They are just very uncertain. The 95\% bootstrap intervals for single effect sizes have a median width of 4.9 log-odds, and we found the reason in the simulation (\S\ref{sec:sim}): with dependence terms in the model, click's slope and its direct effect on the other signals trade off against each other. This leaves the watch slopes, and anything linked through them, weakly identified.
 
@@ -152,7 +152,7 @@ The effect sizes themselves are not small. Under the dependence model, the media
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\linewidth]{../figures/fig4_group_means.pdf}
-  \caption{Each focal group's estimated mean value $\hat\mu_g$ (reference group = 0) under every usable anchor, dependence 2PL, with 95\% cluster-bootstrap intervals (clipped at the axis limits). Missing points: linking undefined. Dashed: lasso estimate. If the anchors were truly invariant, all points in a panel would agree.}
+  \caption{Each focal group's estimated mean value $\hat\mu_g$ (reference group = 0) under every usable anchor, dependence 2PL, with 95\% cluster-bootstrap intervals (axes cut at $\pm3$). Missing points: linking undefined or beyond $\pm3$. Dashed: lasso estimate. If the anchors were truly invariant, all points in a panel would agree.}
   \label{fig:mu}
 \end{figure}
 
@@ -180,7 +180,7 @@ The lasso agrees with the sweep that DIF is limited, but its chosen anchors rais
   \label{fig:value}
 \end{figure}
 
-Figure~\ref{fig:value} translates the models into the quantity a feed cares about: how much value a signal is taken to indicate. Even with no DIF, the same like is worth different amounts in different groups, because posterior estimates shrink toward each group's own mean and spread. For example, a like raises estimated value by 2.17 SD for non-creators and 1.66 SD for creators. Allowing DIF changes these values only modestly: the per-view value estimates of the no-DIF and lasso models correlate at 0.99 or more for three groupings. The exception is accounts followed (correlation 0.86), where DIF mostly reduces the value of a click, from 0.24--0.33 SD to 0.10--0.14 SD, and of a like for mid-range followers (1.90 to 1.58 SD). So where DIF can be detected at all, it affects relative signal weights by about 10--20\%, not by multiples.
+Figure~\ref{fig:value} translates the models into the quantity a feed cares about: how much value a signal is taken to indicate. Even with no DIF, the same like is worth different amounts in different groups, because posterior estimates shrink toward each group's own mean and spread. For example, a like raises estimated value by 2.17 SD for non-creators and 1.66 SD for creators. Allowing DIF changes these values only modestly: the per-view value estimates of the no-DIF and lasso models correlate at 0.99 or more for three groupings. The exception is accounts followed (correlation 0.86), where DIF mostly reduces the value of a click, from 0.24--0.33 SD to 0.10--0.14 SD, and of a like for mid-range followers (1.90 to 1.58 SD). So where DIF can be detected at all, it changes a like's weight by about 17\% but roughly halves a click's.
 
 \subsection{Simulation: the pipeline recovers known DIF}
 \label{sec:sim}
@@ -198,7 +198,7 @@ We checked the full pipeline on data simulated from the dependence 2PL with know
 \section{Discussion and limitations}
 \label{sec:discussion}
 
-\textbf{What we learned.} The headline answer to RQ1 is that with a defensible model and honest inference, we \emph{cannot} show that engagement signals mean different things for these user groups, but we also cannot show that they mean the same thing. Point estimates of DIF are often large. Once views are treated as clustered within users and the watch dependence is modeled, they are too uncertain to survive a pre-specified correction. The answer to RQ2 is that anchors matter a great deal. Group-mean comparisons can change sign depending on the anchor, and the data-driven method does not resolve this, because it tends to pick the signals it knows least about. With the plan's original design (standard 2PL, view-level LR tests, one anchor) we would have reported dozens of ``significant'' DIF effects, most of them produced by the misspecified model and by ignoring user clustering. The feedback from the instructors ultimately made the statistical tests more robust.
+\textbf{What we learned.} The headline answer to RQ1 is that with a defensible model and honest inference, we \emph{cannot} show that engagement signals mean different things for these user groups, but we also cannot show that they mean the same thing. Point estimates of DIF are often large. Once views are treated as clustered within users and the watch dependence is modeled, they are too uncertain to survive a pre-specified correction. The answer to RQ2 is that anchors matter a great deal. Group-mean comparisons can change sign depending on the anchor, and the data-driven method does not resolve this, because it tends to pick the signals it knows least about. With a standard 2PL and view-level LR tests we would have reported dozens of ``significant'' DIF effects, most of them produced by the misspecified model and by ignoring user clustering. The feedback from the instructors ultimately made the statistical tests more robust.
 
 \textbf{What worked.} Collapsing views into response patterns and linking groups analytically (Eq.~\ref{eq:link}) made a full bootstrap of an exhaustive anchor sweep cheap, and made the pairwise meaning of each test explicit. Also, the simulation was worth doing: it is how we found that the watch slopes are weakly identified.
 
@@ -219,8 +219,9 @@ We asked whether engagement signals in a short-video feed measure value the same
 \bibliography{references}
 
 \clearpage
-\appendix
 \input{statements.tex}
+
+\appendix
 
 \section{Data and descriptive statistics}
 \label{app:data}
