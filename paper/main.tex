@@ -32,7 +32,7 @@
 
 \begin{abstract}
 Recommendation feeds infer how much users value videos from engagement signals such as clicks, likes and follows, and combine them with weights shared across all users. This only makes sense if each signal means the same thing for every user. We test that assumption with differential item functioning (DIF) from psychometrics: among views with the same latent value, does a signal fire at different rates for different user groups? On 1.18M randomly exposed views from the KuaiRand dataset, we fit multi-group two-parameter logistic models for eight signals across four user groupings (activity, account age, creator status, accounts followed). We find that the standard model fails because signals presuppose watching; a dependence-aware model fixes this. Naive view-level tests flag DIF in 40--69\% of tests. With user-clustered bootstrap inference and a pre-specified effect-size and Holm rule, only 5 of 210 tests show large DIF, and none of them holds up when the anchor changes. Group-mean comparisons can flip sign depending on the anchor, and lasso anchor selection mostly picks the rarest signals, which have too little data to show DIF. Engagement signals cannot currently be shown to be either comparable or incomparable across these groups, and claims in either direction depend heavily on modeling choices.
-Code and results: \url{https://github.com/rohildshah/cs329h-engagement-dif}.
+Code and results: \url{https://github.com/rohildshah/cs329h-engagement-dif}. Integrity, AI-use and impact statements: Appendix~\ref{app:statements}.
 \end{abstract}
 
 % ===============================================================
@@ -220,6 +220,8 @@ We asked whether engagement signals in a short-video feed measure value the same
 
 \clearpage
 \appendix
+\input{statements.tex}
+
 \section{Data and descriptive statistics}
 \label{app:data}
 
@@ -264,7 +266,5 @@ We asked whether engagement signals in a short-video feed measure value the same
 \section{Reproducibility details}
 \label{app:repro}
 All code is at \url{https://github.com/rohildshah/cs329h-engagement-dif}. \texttt{make quickstart} runs the whole pipeline on 15\% of users in about 7 minutes; \texttt{make all} reproduces every number, figure and table in about 40 minutes on a 10-core laptop (no GPU). Package versions are pinned in \texttt{requirements.txt} (Python 3.12, PyTorch 2.15, NumPy 2.5, SciPy 1.18, pandas 3.1). One global seed (329) drives everything. Each bootstrap and simulation replicate gets a child seed derived from the seed and the analysis name, so results do not depend on the number of worker processes. Each figure and table has its own script (\texttt{scripts/fig*.py}, \texttt{scripts/tab*.py}). The decision rules in \texttt{config.yaml} were committed before any DIF test was run. Settings: 41 Gauss--Hermite nodes for fitting and 61 for posterior summaries; L-BFGS with strong-Wolfe line search; $B=200$ cluster-bootstrap replicates (resampling users within groups); bootstrap replicates in which the anchor slope changes sign are dropped when linking (at least 71 of 200 remained for every usable test); lasso path of 20 $\lambda$ values from $\lambda_{\max}$ to $0.01\lambda_{\max}$.
-
-\input{statements.tex}
 
 \end{document}
